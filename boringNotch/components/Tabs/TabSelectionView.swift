@@ -17,10 +17,8 @@ struct TabModel: Identifiable, Sendable {
 
 let tabs = [
     TabModel(label: "Home", icon: "house.fill", view: .home),
-    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf),
-    TabModel(label: "Weather", icon: "cloud.sun.fill", view: .weather),
-    TabModel(label: "AI Usage", icon: "chart.bar.xaxis", view: .codexUsage)
-]
+    TabModel(label: "Shelf", icon: "tray.fill", view: .shelf)
+] + ExtraPage.allCases.map(\.tab)
 
 struct TabSelectionView: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared

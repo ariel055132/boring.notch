@@ -68,7 +68,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var isScreenLocked: Bool = false
     private var windowScreenDidChangeObserver: Any?
     private var dragDetectors: [String: DragDetector] = [:] // UUID -> DragDetector
-    private var deviceBatterySettingsObserver: AnyCancellable?
+    // Lazy because creating it also creates the shared managers, which must wait until launch finishes.
+    private lazy var backgroundServices = BackgroundServices()
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return false
@@ -76,12 +77,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         NotificationCenter.default.removeObserver(self)
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
-        WeatherManager.shared.stopBackgroundUpdates()
-        CodexUsageManager.shared.stopBackgroundUpdates()
-        ClaudeUsageManager.shared.stopBackgroundUpdates()
-        DeviceBatteryManager.shared.stopBackgroundUpdates()
-        deviceBatterySettingsObserver = nil
+        backgroundServices.stop()
         if let observer = screenLockedObserver {
             DistributedNotificationCenter.default().removeObserver(observer)
             screenLockedObserver = nil
@@ -94,22 +90,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         cleanupDragDetectors()
         cleanupWindows()
         XPCHelperClient.shared.stopMonitoringAccessibilityAuthorization()
-    }
-
-    @objc private func refreshWeatherAfterWake(_ notification: Notification) {
-        WeatherManager.shared.loadIfNeeded()
-        CodexUsageManager.shared.loadIfNeeded()
-        ClaudeUsageManager.shared.loadIfNeeded()
-        if Defaults[.showDeviceBatteries] { DeviceBatteryManager.shared.startBackgroundUpdates() }
-    }
-
-    @objc private func suspendDeviceBatteries(_ notification: Notification) {
-        DeviceBatteryManager.shared.stopBackgroundUpdates()
-    }
-
-    private func updateDeviceBatterySetting() {
-        if Defaults[.showDeviceBatteries] { DeviceBatteryManager.shared.startBackgroundUpdates() }
-        else { DeviceBatteryManager.shared.stopBackgroundUpdates(clear: true) }
     }
 
     @MainActor
@@ -312,23 +292,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        WeatherManager.shared.startBackgroundUpdates()
-        CodexUsageManager.shared.startBackgroundUpdates()
-        ClaudeUsageManager.shared.startBackgroundUpdates()
-        if Defaults[.showDeviceBatteries] { DeviceBatteryManager.shared.startBackgroundUpdates() }
-        deviceBatterySettingsObserver = Defaults.publisher(.showDeviceBatteries)
-            .dropFirst()
-            .sink { [weak self] _ in
-                Task { @MainActor [weak self] in self?.updateDeviceBatterySetting() }
-            }
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(suspendDeviceBatteries),
-            name: NSWorkspace.willSleepNotification, object: nil
-        )
-        NSWorkspace.shared.notificationCenter.addObserver(
-            self, selector: #selector(refreshWeatherAfterWake),
-            name: NSWorkspace.didWakeNotification, object: nil
-        )
+        backgroundServices.start()
 
         NotificationCenter.default.addObserver(
             self,

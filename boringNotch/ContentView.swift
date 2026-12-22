@@ -364,10 +364,8 @@ struct ContentView: View {
                         NotchHomeView()
                     case .shelf:
                         ShelfView()
-                    case .weather:
-                        WeatherView()
-                    case .codexUsage:
-                        AIUsageView()
+                    case .extra(let page):
+                        ExtraPageView(page: page)
                     }
                 }
                 .transition(

@@ -1,0 +1,156 @@
+classDiagram
+    direction LR
+
+    namespace BackgroundUpdates {
+        class AppDelegate:::changed {
+            -BackgroundServices backgroundServices
+            +applicationDidFinishLaunching(Notification notification) void
+            +applicationWillTerminate(Notification notification) void
+        }
+        class BackgroundServices:::added {
+            -List~BackgroundUpdating~ services
+            -NotificationCenter workspaceCenter
+            +start() void
+            +stop() void
+        }
+        class BackgroundUpdating:::added {
+            <<interface>>
+            +startBackgroundUpdates() void
+            +stopBackgroundUpdates() void
+            +refreshAfterWake() void
+            +suspendForSleep() void
+        }
+        class WeatherManager:::changed {
+            +loadIfNeeded() void
+            +refreshAfterWake() void
+        }
+        class CodexUsageManager:::changed {
+            +loadIfNeeded() void
+            +refreshAfterWake() void
+        }
+        class ClaudeUsageManager:::changed {
+            +loadIfNeeded(Bool allowKeychainPrompt) void
+            +refreshAfterWake() void
+        }
+        class DeviceBatteryBackgroundService:::added {
+            -DeviceBatteryManager manager
+            -AnyCancellable settingObserver
+            +startBackgroundUpdates() void
+            +stopBackgroundUpdates() void
+            +refreshAfterWake() void
+            +suspendForSleep() void
+        }
+        class DeviceBatteryManager {
+            +startBackgroundUpdates() void
+            +stopBackgroundUpdates(Bool clear) void
+        }
+    }
+
+    namespace XPCProbes {
+        class ProbeXPCProtocol:::added {
+            <<interface>>
+            +fetchClaudeUsage(Data request, Reply reply) void
+            +fetchCodexUsage(Data request, Reply reply) void
+            +fetchDeviceBatteries(Data request, Reply reply) void
+            +cancelDeviceBatteryRequest(String id) void
+        }
+        class BoringNotchXPCHelperProtocol:::changed {
+            <<interface>>
+        }
+        class BoringNotchXPCHelper:::changed {
+            +fetchClaudeUsage(Data request, Reply reply) void
+            +fetchCodexUsage(Data request, Reply reply) void
+            +fetchDeviceBatteries(Data request, Reply reply) void
+            +cancelDeviceBatteryRequest(String id) void
+        }
+        class XPCHelperClient:::changed {
+            ~NSXPCConnection connection
+            ~PendingDeviceBatteryRequests pendingDeviceBatteries
+            ~ensureRemoteService() RemoteXPCService
+            +fetchClaudeUsage(ClaudeUsageRequest request) ClaudeUsageResult
+            +fetchCodexUsage(CodexUsageRequest request) CodexUsageResult
+            +fetchDeviceBatteries(DeviceBatteryRequest request) DeviceBatteryResult
+            +cancelDeviceBatteryRequest(UUID id) void
+        }
+        class PendingDeviceBatteryRequests:::added {
+            -Map~UUID, Continuation~ replies
+            -Map~UUID, Task~ deadlines
+            +add(UUID id, Continuation reply, Task deadline) void
+            +finish(UUID id, Result result) void
+        }
+    }
+
+    namespace NotchPages {
+        class NotchViews:::changed {
+            <<enumeration>>
+            home
+            shelf
+            extra(ExtraPage page)
+            +Bool isExtra
+        }
+        class ExtraPage:::added {
+            <<enumeration>>
+            weather
+            aiUsage
+            +String label
+            +String icon
+            +TabModel tab
+        }
+        class ExtraPageView:::added {
+            <<struct>>
+            +ExtraPage page
+            +View body
+        }
+        class TabModel {
+            <<struct>>
+            +String label
+            +String icon
+            +NotchViews view
+        }
+        class ContentView:::changed {
+            <<struct>>
+        }
+        class BoringHeader:::changed {
+            <<struct>>
+        }
+        class TabSelectionView:::changed {
+            <<struct>>
+        }
+    }
+
+    AppDelegate *-- BackgroundServices
+    BackgroundServices "1" o-- "1..*" BackgroundUpdating
+    BackgroundUpdating <|.. WeatherManager
+    BackgroundUpdating <|.. CodexUsageManager
+    BackgroundUpdating <|.. ClaudeUsageManager
+    BackgroundUpdating <|.. DeviceBatteryBackgroundService
+    DeviceBatteryBackgroundService o-- DeviceBatteryManager
+
+    ProbeXPCProtocol <|-- BoringNotchXPCHelperProtocol
+    BoringNotchXPCHelperProtocol <|.. BoringNotchXPCHelper
+    XPCHelperClient --> BoringNotchXPCHelperProtocol : 跨程序呼叫
+    XPCHelperClient *-- PendingDeviceBatteryRequests
+
+    NotchViews "1" --> "0..1" ExtraPage
+    ExtraPageView --> ExtraPage
+    ExtraPage ..> TabModel : 產生分頁資訊
+    TabModel --> NotchViews
+    ContentView ..> ExtraPageView : 顯示頁面內容
+    BoringHeader ..> ExtraPage : 列出捷徑按鈕
+    TabSelectionView ..> ExtraPage : 列出全部分頁
+
+    classDef added fill:#d4edda,stroke:#2e7d32,color:#1b1b1b
+    classDef changed fill:#fff3cd,stroke:#b8860b,color:#1b1b1b
+
+    note "綠色：新增類別；黃色：修改類別；無色：既有未修改類別。interface 即 Swift protocol"
+    note for AppDelegate "修改：只留 start() 與 stop() 兩個呼叫"
+    note for WeatherManager "修改：以 extension 遵循協定，原檔不動"
+    note for CodexUsageManager "修改：以 extension 遵循協定，原檔不動"
+    note for ClaudeUsageManager "修改：以 extension 遵循協定，原檔不動"
+    note for BoringNotchXPCHelperProtocol "修改：四個方法移到父協定"
+    note for BoringNotchXPCHelper "修改：四個方法移到 extension 檔"
+    note for XPCHelperClient "修改：四個方法移到 extension 檔，放寬必要成員的存取層級"
+    note for NotchViews "修改：weather 與 codexUsage 改為 extra(ExtraPage)"
+    note for ContentView "修改：兩個 case 合成一個"
+    note for BoringHeader "修改：由 ExtraPage 產生捷徑按鈕"
+    note for TabSelectionView "修改：由 ExtraPage 補上分頁"

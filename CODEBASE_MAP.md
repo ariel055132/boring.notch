@@ -8,6 +8,8 @@
 
 2026-10-17 音訊回呼崩潰的原因與修正見 [事故報告](INCIDENT_REPORT_2026-10-17.md)，該次討論另存於 [對話紀錄](CONVERSATION_LOG_2026-10-17.md)。
 
+2026-12-23 將 fork 自己的程式碼移出上游檔案，設計、測試結果與合併衝突數字見 [計畫](doc/fork-footprint-plan.md) 與 [類別圖](doc/fork-footprint-class-diagram.mmd)。
+
 - 整理日期：2026-10-03。
 - 閱讀基準：commit `d58240c`，專案設定版本 `2.7.3`、build `271`；已補入 2026-10-03 的音樂首頁、月曆、Swift 6 遷移、天氣頁與 Codex 用量頁修改（見第 5、8、14、15、16 節）。前四項功能已包含於 `06a8061`，第 16 節為其後新增。
 - 當時規模：123 個 Swift 檔案，約 19,600 行，包含主 App 與 XPC helper。
@@ -30,10 +32,10 @@
 | 多螢幕、螢幕拔插、偏好螢幕 | [boringNotchApp.swift](boringNotch/boringNotchApp.swift)、[BoringViewCoordinator.swift](boringNotch/BoringViewCoordinator.swift)、[NSScreen+UUID.swift](boringNotch/extensions/NSScreen+UUID.swift) | `windows`、`viewModels`、`adjustWindowPosition`、`screenConfigurationDidChange`；以 display UUID 辨識螢幕 |
 | 外接螢幕收合隱藏、頂部滑鼠展開 | [NSScreen+UUID.swift](boringNotch/extensions/NSScreen+UUID.swift)、[BoringViewModel.swift](boringNotch/models/BoringViewModel.swift)、[ContentView.swift](boringNotch/ContentView.swift) | `isBuiltInDisplay`、`isOnExternalDisplay`、`isClosedNotchHidden`、`NotchLayout`、`handleHover`；外接螢幕收合時保留 10 pt 透明感應區，內建螢幕沿用原外觀 |
 | 鎖定畫面、跨 Spaces、錄影隱藏 | [BoringNotchSkyLightWindow.swift](boringNotch/components/Notch/BoringNotchSkyLightWindow.swift)、[NotchSpaceManager.swift](boringNotch/managers/NotchSpaceManager.swift)、[CGSSpace.swift](boringNotch/private/CGSSpace.swift) | AppDelegate 的 `onScreenLocked`／`onScreenUnlocked`；`showOnLockScreen`、`hideFromScreenRecording` |
-| Home／Shelf／Weather／AI Usage 分頁與預設頁面 | [BoringViewCoordinator.swift](boringNotch/BoringViewCoordinator.swift)、[BoringHeader.swift](boringNotch/components/Notch/BoringHeader.swift)、[TabSelectionView.swift](boringNotch/components/Tabs/TabSelectionView.swift) | `NotchViews.weather`／`.codexUsage`、`currentView`、`alwaysShowTabs`、`openLastTabByDefault`；`BoringViewModel.close` 也會選擇下次頁面；隱藏完整 tab bar 時仍保留天氣與用量入口；四頁同時顯示時縮小 tab 水平 padding |
+| Home／Shelf／Weather／AI Usage 分頁與預設頁面 | [ExtraPage.swift](boringNotch/ForkFeatures/ExtraPage.swift)、[BoringViewCoordinator.swift](boringNotch/BoringViewCoordinator.swift)、[BoringHeader.swift](boringNotch/components/Notch/BoringHeader.swift)、[TabSelectionView.swift](boringNotch/components/Tabs/TabSelectionView.swift) | `ExtraPage` 定義 Weather／AI Usage 的名稱、圖示與畫面，`NotchViews.extra(page)`、`currentView`、`alwaysShowTabs`、`openLastTabByDefault`；`BoringViewModel.close` 也會選擇下次頁面；隱藏完整 tab bar 時仍保留天氣與用量入口；四頁同時顯示時縮小 tab 水平 padding |
 | Codex 訂閱剩餘額度／重設時間 | [CodexUsageView.swift](boringNotch/components/Usage/CodexUsageView.swift)、[CodexUsageManager.swift](boringNotch/managers/CodexUsageManager.swift)、[CodexUsageService.swift](boringNotch/Providers/CodexUsageService.swift)、[CodexUsageProbe.swift](BoringNotchXPCHelper/CodexUsageProbe.swift) | `fetchCodexUsage` XPC 方法、`CodexUsageLaunch.discover`、`CodexUsageProcess.fetch`、`CodexUsageParser.snapshot`；官方 app-server RPC，每 3 分鐘更新、失敗保留最多 30 分鐘，詳見第 16 節 |
 | Claude 訂閱剩餘額度／AI 服務切換 | [AIUsageView.swift](boringNotch/components/Usage/AIUsageView.swift)、[ClaudeUsageView.swift](boringNotch/components/Usage/ClaudeUsageView.swift)、[ClaudeUsageManager.swift](boringNotch/managers/ClaudeUsageManager.swift)、[ClaudeUsageProbe.swift](BoringNotchXPCHelper/ClaudeUsageProbe.swift) | `aiUsageProvider`、`fetchClaudeUsage`、`ClaudeUsageKeychain.read`、`ClaudeUsageParser.snapshot`；Claude Code Keychain OAuth 用量、5 分鐘更新、30 分鐘快取、跨重啟限流，詳見第 17 節 |
-| 目前地區天氣／逐時與七日預報 | [WeatherView.swift](boringNotch/components/Weather/WeatherView.swift)、[WeatherManager.swift](boringNotch/managers/WeatherManager.swift)、[WeatherService.swift](boringNotch/Providers/WeatherService.swift)、[WeatherLocationService.swift](boringNotch/Providers/WeatherLocationService.swift)、[WeatherModels.swift](boringNotch/models/WeatherModels.swift) | `startBackgroundUpdates`／`stopBackgroundUpdates`、`refreshInterval`／`maximumCacheAge`、`loadIfNeeded`／`refresh`、`forecast(for:)`／`decode`、`locate`／`placeName`；每 3 分鐘背景更新、30 分鐘快取有效期與 API 失敗狀態，詳見第 15 節；AppDelegate 負責啟停與喚醒接線 |
+| 目前地區天氣／逐時與七日預報 | [WeatherView.swift](boringNotch/components/Weather/WeatherView.swift)、[WeatherManager.swift](boringNotch/managers/WeatherManager.swift)、[WeatherService.swift](boringNotch/Providers/WeatherService.swift)、[WeatherLocationService.swift](boringNotch/Providers/WeatherLocationService.swift)、[WeatherModels.swift](boringNotch/models/WeatherModels.swift) | `startBackgroundUpdates`／`stopBackgroundUpdates`、`refreshInterval`／`maximumCacheAge`、`loadIfNeeded`／`refresh`、`forecast(for:)`／`decode`、`locate`／`placeName`；每 3 分鐘背景更新、30 分鐘快取有效期與 API 失敗狀態，詳見第 15 節；啟停與喚醒由 `BackgroundServices` 負責 |
 | 音樂首頁、專輯縮圖、進度條、播放按鈕 | [NotchHomeView.swift](boringNotch/components/Notch/NotchHomeView.swift)、[MusicManager.swift](boringNotch/managers/MusicManager.swift) | 同一檔案含 `MusicPlayerView`、`MusicControlsView`、`MusicSliderView`、`VolumeControlView`、`CustomSlider`；`songInfo(width:)` 在歌名／作者右側顯示小封面，原本左側大型封面／App 圖示區已移除 |
 | 音樂按鈕排列與數量 | [MusicControlButton.swift](boringNotch/models/MusicControlButton.swift)、[MusicSlotConfigurationView.swift](boringNotch/components/Settings/MusicSlotConfigurationView.swift)、[NotchHomeView.swift](boringNotch/components/Notch/NotchHomeView.swift) | `musicControlSlots`、`musicControlSlotLimit`、`activeSlots`、`slotView` |
 | 音樂來源、播放命令與資訊更新 | [MusicManager.swift](boringNotch/managers/MusicManager.swift)、[MediaControllerProtocol.swift](boringNotch/MediaControllers/MediaControllerProtocol.swift)、[PlaybackState.swift](boringNotch/models/PlaybackState.swift) | `createController`、`setActiveControllerBasedOnPreference`、`updateFromPlaybackState`；再追對應 Controller |
@@ -52,6 +54,7 @@
 | 亮度底層操作與輔助使用權限 | [XPCHelperClient.swift](boringNotch/XPCHelperClient/XPCHelperClient.swift)、[BoringNotchXPCHelper.swift](BoringNotchXPCHelper/BoringNotchXPCHelper.swift) | `ensureRemoteService`、`ensureAccessibilityAuthorization`、`setScreenBrightness`、`setKeyboardBrightness`；兩端各有 protocol 檔 |
 | 電池資料、充電提示、電池 popover | [BatteryActivityManager.swift](boringNotch/managers/BatteryActivityManager.swift)、[BatteryStatusViewModel.swift](boringNotch/models/BatteryStatusViewModel.swift)、[BoringBattery.swift](<boringNotch/components/Live activities/BoringBattery.swift>) | IOKit → `BatteryEvent` → `handleBatteryEvent` → `toggleExpandingView(type: .battery)` |
 | AirPods 左右耳／充電盒電量 | [DeviceBatteryIndicator.swift](boringNotch/components/Battery/DeviceBatteryIndicator.swift)、[DeviceBatteryManager.swift](boringNotch/managers/DeviceBatteryManager.swift)、[AirPodsBatteryReader.swift](BoringNotchXPCHelper/AirPodsBatteryReader.swift) | `showDeviceBatteries`、`fetchDeviceBatteries`／`cancelDeviceBatteryRequest`、`parseSystemReport`；展開後所有分頁上方、Settings 左側的圖示與百分比，詳見第 18 節 |
+| 背景更新的啟動、停止、睡眠與喚醒 | [BackgroundServices.swift](boringNotch/ForkFeatures/BackgroundServices.swift)、[DeviceBatteryBackgroundService](boringNotch/ForkFeatures/DeviceBatteryBackgroundService.swift) | `BackgroundUpdating` 協定；新增背景來源時加入 `BackgroundServices` 的預設清單，AppDelegate 只呼叫 `start()`／`stop()` |
 | 行事曆／提醒事項 | [BoringCalendar.swift](boringNotch/components/Calendar/BoringCalendar.swift)、[CalendarMonth.swift](boringNotch/models/CalendarMonth.swift)、[CalendarManager.swift](boringNotch/managers/CalendarManager.swift)、[CalendarServiceProviding.swift](boringNotch/Providers/CalendarServiceProviding.swift) | `CalendarView`、`MonthCalendarView`、`CalendarMonth.eventsByDay`、`events(in:)`、`eventsRevision`、`setReminderCompleted`；`EventModel` 統一事件與提醒 |
 | 攝影機鏡子 | [WebcamManager.swift](boringNotch/managers/WebcamManager.swift)、[WebcamView.swift](boringNotch/components/Webcam/WebcamView.swift)、[BoringViewModel.swift](boringNotch/models/BoringViewModel.swift) | `toggleCameraPreview`、`startSession`、`stopSession`；`CameraCaptureControlling`／`CameraCaptureSession.configureIfNeeded` 管 session 操作 |
 | 設定鍵、設定頁、首次使用流程 | [Constants.swift](boringNotch/models/Constants.swift)、[SettingsView.swift](boringNotch/components/Settings/SettingsView.swift)、[OnboardingView.swift](boringNotch/components/Onboarding/OnboardingView.swift) | `Defaults.Keys`、各設定頁 struct、`OnboardingStep`；部分偏好存在 Coordinator 的 `@AppStorage` |
@@ -81,6 +84,7 @@ boringNotch/
 │   ├── Live activities/       電池與 HUD 視覺元件
 │   └── Settings/ Onboarding/
 ├── XPCHelperClient/            主程序的 XPC 呼叫與 protocol
+├── ForkFeatures/              本 fork 的背景服務、分頁定義與用量／電量 XPC（Xcode 同步資料夾）
 ├── private/                   CGS Spaces 私有 API 包裝
 ├── helpers/ extensions/       AppleScript、影像、拖放、手勢等工具
 └── sizing/                    瀏海與容器尺寸計算
@@ -94,6 +98,7 @@ updater/                       Sparkle appcast
 Tests/                         連結實際 App module 的 Swift 回歸檢查
 scripts/check-concurrency.sh   編譯／執行月曆、並行與 XPC 回歸檢查
 scripts/check-weather.sh       編譯／執行天氣資料、HTTP、快取與授權狀態檢查
+scripts/check-background-services.sh 編譯／執行背景服務接線與分頁定義檢查
 ```
 
 ## 3. 啟動、視窗與畫面生命週期
@@ -103,8 +108,8 @@ scripts/check-weather.sh       編譯／執行天氣資料、HTTP、快取與授
 3. `AppDelegate.applicationDidFinishLaunching` 註冊螢幕／設定／鎖定通知與快捷鍵，建立視窗和拖放監聽，必要時顯示 onboarding。
 4. `createBoringNotchWindow` 建立 `BoringNotchSkyLightWindow`，以 `NSHostingView(rootView: ContentView().environmentObject(viewModel))` 裝入 SwiftUI。
 5. `positionWindow` 將視窗放在目標螢幕頂端中央；`NotchSpaceManager` 管理專用 CGS space 中的視窗集合。
-6. `ContentView.NotchLayout` 依開合、音樂、電池與 HUD 狀態組裝內容；展開時按 `currentView` 切成 `NotchHomeView`、`ShelfView`、`WeatherView` 或 `AIUsageView`。AI Usage 內切換 `CodexUsageView`／`ClaudeUsageView`。Weather／Codex／Claude 用量的更新由 AppDelegate 啟動，切頁與關閉 notch 不會停止更新。
-7. 結束時 AppDelegate 清理視窗、drag detectors、MusicManager、權限監聽與 Weather／Codex／Claude 用量背景工作。喚醒通知同時檢查三項資料的刷新門檻。
+6. `ContentView.NotchLayout` 依開合、音樂、電池與 HUD 狀態組裝內容；展開時按 `currentView` 切成 `NotchHomeView`、`ShelfView` 或 `ExtraPageView`（`WeatherView`／`AIUsageView`）。AI Usage 內切換 `CodexUsageView`／`ClaudeUsageView`。天氣、Codex／Claude 用量與 AirPods 電量的更新由 AppDelegate 持有的 `BackgroundServices` 啟動，切頁與關閉 notch 不會停止更新。
+7. 結束時 AppDelegate 清理視窗、drag detectors、MusicManager、權限監聽，並以 `BackgroundServices.stop()` 停止背景工作。`BackgroundServices` 監聽系統睡眠與喚醒：睡眠只停止電量讀取；喚醒時天氣與用量仍受各自的刷新門檻限制。
 
 `BoringNotchSkyLightWindow` 是透明的 `NSPanel`，層級為 `.mainMenu + 3`，不能成為 key／main window，並設定跨 Spaces 與全螢幕輔助顯示。鎖定時是否啟用 SkyLight 由 AppDelegate 決定；錄影隱藏選項對應 `sharingType`。
 
@@ -244,7 +249,9 @@ Helper 入口在 [main.swift](BoringNotchXPCHelper/main.swift)，以 `NSXPCListe
 - 鍵盤背光：動態載入私有 CoreBrightness，透過 Objective-C selector 呼叫；共用 client 全部在 `OSAllocatedUnfairLock` 內存取，避免多個 XPC connection 同時操作。
 - 螢幕亮度：私有 DisplayServices，失敗時嘗試 IOKit；目前呼叫使用 `CGMainDisplayID()`。函式指標在首次載入後保持不變，不跨並行工作共享可變 raw pointer 狀態。
 
-XPC protocol 有兩份，修改方法簽名時需對照兩端：[主 App protocol](boringNotch/XPCHelperClient/BoringNotchXPCHelperProtocol.swift)、[helper protocol](BoringNotchXPCHelper/BoringNotchXPCHelperProtocol.swift)。主 App entitlements 啟用 sandbox，helper entitlements 將 sandbox 設為 false。
+用量與電量的四個方法宣告在兩個 target 共用的 [ProbeXPCProtocol.swift](boringNotch/ForkFeatures/ProbeXPCProtocol.swift)；App 端實作在 [XPCHelperClient+Probes.swift](boringNotch/ForkFeatures/XPCHelperClient+Probes.swift)，helper 端在 [BoringNotchXPCHelper+Probes.swift](BoringNotchXPCHelper/BoringNotchXPCHelper+Probes.swift)。`PendingDeviceBatteryRequests` 保管等待中的電量回覆與期限。
+
+其餘方法的 XPC protocol 有兩份（均繼承 `ProbeXPCProtocol`），修改方法簽名時需對照兩端：[主 App protocol](boringNotch/XPCHelperClient/BoringNotchXPCHelperProtocol.swift)、[helper protocol](BoringNotchXPCHelper/BoringNotchXPCHelperProtocol.swift)。主 App entitlements 啟用 sandbox，helper entitlements 將 sandbox 設為 false。
 
 ## 8. 行事曆、電池、攝影機與全螢幕
 
@@ -328,6 +335,8 @@ Onboarding 依序涵蓋歡迎、攝影機、行事曆、提醒事項、輔助使
 
 目前沒有主 App 的 XCTest／UI test target。新增 [Tests/](Tests/) 和 [scripts/check-concurrency.sh](scripts/check-concurrency.sh)，以 `@testable import Boring_Notch` 連結實際 Debug module／dylib，使用 Swift 6、complete concurrency 與 warnings-as-errors 執行 60 項檢查；測試方式與範圍見第 14 節。`components/TestView.swift` 仍是 `FluidSlider` 的 UI 實驗與 Preview。`.github/scripts/tests/` 的 Python 測試主要針對 build number、版本寫入、appcast channel 合併與 workflow 結構，不能代表 App 互動功能已被覆蓋。
 
+[Tests/BackgroundServicesChecks.swift](Tests/BackgroundServicesChecks.swift) 與 [scripts/check-background-services.sh](scripts/check-background-services.sh) 共 23 項檢查，涵蓋背景服務的啟停、睡眠、喚醒、電量設定開關，以及分頁順序與圖示；使用獨立的 NotificationCenter 與假電量來源，不受真實睡眠或裝置影響。
+
 天氣另有 [Tests/WeatherRegressionChecks.swift](Tests/WeatherRegressionChecks.swift) 與 [scripts/check-weather.sh](scripts/check-weather.sh)，66 項檢查涵蓋資料解析、HTTP 錯誤、定位授權狀態、請求合併、背景排程、3 分鐘限流、30 分鐘到期與跨啟動磁碟快取；以可控制時鐘測試時間邊界，不需要等待真實 30 分鐘、網路或實際定位權限。
 
 辨識目前使用中的功能時，需留意：
@@ -347,7 +356,7 @@ Onboarding 依序涵蓋歡迎、攝影機、行事曆、提醒事項、輔助使
 - MediaRemote、SkyLight／CGS、CoreBrightness、DisplayServices 都涉及私有介面，系統版本與 fallback 行為會影響相關修改。
 - UI 顯示、系統資料和檔案操作混用 async task、GCD、Timer、notification；檢查 actor／執行緒、取消與 observer 清理所在位置。
 - Shelf 的 bookmark、暫存檔、分享存取與 Quick Look 有不同生命週期；先區分項目移除、原檔操作與暫存資料清理。
-- XPC 方法修改牽涉兩個 target 與兩份 protocol；新增 Swift 檔案時檢查 Xcode target membership，不能假設放進目錄就一定編入。
+- XPC 方法修改牽涉兩個 target。用量與電量的方法只宣告在共用的 `ProbeXPCProtocol.swift`；其餘方法要同步修改兩份 `BoringNotchXPCHelperProtocol.swift`。新增 Swift 檔案時檢查 Xcode target membership，不能假設放進目錄就一定編入。`boringNotch/ForkFeatures/` 是同步資料夾，新檔會自動編入主 App；helper 也要使用時需另加 target 例外。
 - 建置與測試範圍依實際變更選擇：視窗互動、螢幕切換、權限、媒體來源與分享流程通常需要在 macOS App 中驗證；本文件不提供已通過這些驗證的保證。
 
 快速查找範例，可先以本文件的 symbol 縮小範圍：
@@ -477,10 +486,10 @@ bash scripts/check-volume-listeners.sh
 
 | 責任 | 程式碼與行為 |
 |---|---|
-| 分頁接線 | `enums/generic.swift` 的 `NotchViews.weather`、`TabSelectionView.swift` 的 `tabs`、`ContentView.NotchLayout` 的 switch。TabButton 補上 help／accessibility label 與 selected trait |
+| 分頁接線 | [ExtraPage.swift](boringNotch/ForkFeatures/ExtraPage.swift) 的 `ExtraPage.weather`；`TabSelectionView.swift` 的 `tabs`、`BoringHeader` 與 `ContentView.NotchLayout` 只引用 `ExtraPage`。TabButton 補上 help／accessibility label 與 selected trait |
 | 分頁可達性 | `BoringHeader` 在 Shelf 停用時仍提供 Home／Weather；關閉 Always show tabs 且 Shelf 空白時，保留單一天氣入口；進入 Weather 時顯示完整可用分頁，以便返回。收合後仍遵守既有 Remember last tab／Open shelf by default 的優先規則 |
 | UI | `components/Weather/WeatherView.swift`。`forecast` 使用相對左右欄；`forecastItem` 管逐時／每日格子；`emptyState` 管首次使用、定位／下載中與失敗；footer 包含來源連結、更新時間及錯誤 |
-| 背景生命週期 | `boringNotchApp.swift` 的 AppDelegate：啟動呼叫 `WeatherManager.shared.startBackgroundUpdates()`，結束呼叫 `stopBackgroundUpdates()`；`refreshWeatherAfterWake` 在 macOS 喚醒後重新檢查。重開 App 即使有新快取也嘗試更新一次；首次尚未授權定位時，仍由使用者按鈕授權後才取得天氣。切頁、瀏海收合或多螢幕不會建立額外排程 |
+| 背景生命週期 | [BackgroundServices.swift](boringNotch/ForkFeatures/BackgroundServices.swift)：App 啟動時呼叫 `startBackgroundUpdates()`，結束時呼叫 `stopBackgroundUpdates()`；macOS 喚醒後由 `refreshAfterWake()` 重新檢查。重開 App 即使有新快取也嘗試更新一次；首次尚未授權定位時，仍由使用者按鈕授權後才取得天氣。切頁、瀏海收合或多螢幕不會建立額外排程 |
 | 更新頻率 | `managers/WeatherManager.swift`：MainActor、全域 shared；`refreshInterval = 3 * 60`。背景、切頁、手動刷新皆共用 `nextRequestAt` 與單一 `refreshTask`，前一次實際 API 發送後至少 180 秒才可再發送；定位失敗同樣限制重試頻率。`canRefresh` 讓按鈕在等待期間停用；喚醒後只更新一次，不補送錯過的請求 |
 | 快取與到期 | `maximumCacheAge = 30 * 60`，從 snapshot 的 `fetchedAt`（最後成功取得時間）計算。`scheduleNextUpdate` 等待下次可請求時間或快取到期時間中較早者，所以即使請求尚未返回，也能準時隱藏過期資料。`CachedWeather` 以 Codable JSON 原子寫入 App Caches 的 `boring.notch/weather-v1.json`，包含 snapshot 與地區名稱，不保存座標或請求冷卻時間；重開可先顯示有效快取但不略過啟動請求。壞檔忽略、到期與未來時間戳拒用並刪除 |
 | 定位 | `Providers/WeatherLocationService.swift`：MainActor CLLocationManager 與 delegate；kilometer accuracy、單次 requestLocation、20 秒定位 timeout；拒絕／停用定位時顯示恢復入口。未授權時必須點擊按鈕才彈系統授權提示；在設定重新允許後可恢復載入 |
@@ -528,8 +537,8 @@ flowchart LR
 | 修改內容 | 定位與行為 |
 |---|---|
 | UI | [CodexUsageView.swift](boringNotch/components/Usage/CodexUsageView.swift)：`usage`、`windowRow`、`historyView`、`tokenChart`、`historyEmptyState`。Remaining／Last 7 days 只切換呈現；點柱狀圖只更改選取日期，不會呼叫 API。額度頁顯示剩餘比例、額度週期、重設時間；小於等於 25% 使用橘色，小於等於 10% 使用紅色；多個模型／額度 bucket 可捲動 |
-| 分頁 | `NotchViews.codexUsage`、`ContentView` switch、`TabSelectionView`、`BoringHeader`。完整 tab bar 隱藏時仍可點擊 AI Usage；Shelf 停用時仍有 Home／Weather／AI Usage 三個 tab |
-| 更新排程 | [CodexUsageManager.swift](boringNotch/managers/CodexUsageManager.swift)：MainActor ObservableObject；AppDelegate 啟動／結束與喚醒接線。額度每 180 秒、歷史每 3,600 秒最多主動查詢一次；自動／手動／切頁／喚醒共用門檻，錯過多次間隔只查詢一次。發送前即保存期限，查詢途中結束 App 也不能繞過。`generation` 阻止取消後的晚到結果更新畫面。任一查詢限流時，兩種查詢共用冷卻：6、12、24、30 分鐘加 0～30 秒隨機延遲；有可辨識的服務等待時間時取較晚期限，不截短較長的服務等待時間。造成限流的查詢成功後才重設退避 |
+| 分頁 | `ExtraPage.aiUsage`、`ExtraPageView`；由 `ContentView`、`TabSelectionView`、`BoringHeader` 引用。完整 tab bar 隱藏時仍可點擊 AI Usage；Shelf 停用時仍有 Home／Weather／AI Usage 三個 tab |
+| 更新排程 | [CodexUsageManager.swift](boringNotch/managers/CodexUsageManager.swift)：MainActor ObservableObject；`BackgroundServices` 負責啟動／結束與喚醒。額度每 180 秒、歷史每 3,600 秒最多主動查詢一次；自動／手動／切頁／喚醒共用門檻，錯過多次間隔只查詢一次。發送前即保存期限，查詢途中結束 App 也不能繞過。`generation` 阻止取消後的晚到結果更新畫面。任一查詢限流時，兩種查詢共用冷卻：6、12、24、30 分鐘加 0～30 秒隨機延遲；有可辨識的服務等待時間時取較晚期限，不截短較長的服務等待時間。造成限流的查詢成功後才重設退避 |
 | 快取 | `CodexUsageFileStore` 與 `CodexUsageStoredState` 位於 manager 檔案；原子寫入 Application Support 下的 `boringNotch/CodexUsage.json`（sandbox App 使用自己的 container），檔案權限 0600。按 `account/read` 的 email＋plan 隔離，最多保留 5 組；email 缺失時只保存匿名冷卻期限，不持久保存該帳號用量資料；仍不能透過重啟繞過限制。重啟先唯讀確認帳號，再恢復對應快取，未到期不重送統計查詢；限流冷卻跨重啟生效。額度快取最多 30 分鐘，即使查詢 pending 也會到期；歷史資料保留最後成功紀錄並標示更新時間，失敗不刷新時間、不受額度的 30 分鐘到期影響。登出／API-key 模式會隱藏帳號資料並清除當前帳號快取內容，保留查詢期限 |
 | 模型 | [CodexUsageModels.swift](boringNotch/models/CodexUsageModels.swift) 同時加入主 App 與 helper target；包含 Codable／Sendable request、result、account、snapshot、history、daily tokens、issue 與固定錯誤碼。`CodexUsageHistory.recentDays` 產生包含今天的 7 個日曆日期，維持服務的日期字串，不宣稱服務使用本地時區；未回報為 nil、已回報零為 0。`reportedTotal` 只加總選定期間已回報的天數，沒有任何資料或溢位時回傳 nil。`remainingPercent` 由 `100 - usedPercent` 換算；缺值保留 unknown；`isCurrent(at:)` 防止重設時間已過時顯示舊百分比或自行假設恢復為 100% |
 | App 資料入口 | [CodexUsageService.swift](boringNotch/Providers/CodexUsageService.swift) 的 `CodexUsageServiceProviding` 供假資料與未來替換；正式 service 經 `XPCHelperClient.fetchCodexUsage(request)` 呼叫 XPC；request 的 quota／history 旗標允許只確認帳號、只查其中一種或查兩種。result 分別帶回成功資料與固定錯誤／重試時間，歷史失敗不會丟棄成功取得的額度 |
@@ -571,17 +580,17 @@ bash scripts/check-weather.sh /path/to/DerivedData/Build/Products/Debug
 
 | 修改內容 | 定位與行為 |
 |---|---|
-| 入口與介面 | [AIUsageView.swift](boringNotch/components/Usage/AIUsageView.swift)：`AIUsageProvider`／`AIUsageProviderPicker`；`@AppStorage("aiUsageProvider")` 保存 Codex／Claude 選擇。`NotchViews.codexUsage` 保留原 case，`ContentView` 改接共用入口，頂層 tab 仍為 AI Usage。provider 選擇器與 Codex 的 Remaining／Last 7 days 同一列 |
+| 入口與介面 | [AIUsageView.swift](boringNotch/components/Usage/AIUsageView.swift)：`AIUsageProvider`／`AIUsageProviderPicker`；`@AppStorage("aiUsageProvider")` 保存 Codex／Claude 選擇。`ExtraPage.aiUsage` 顯示這個共用入口，頂層 tab 仍為 AI Usage。provider 選擇器與 Codex 的 Remaining／Last 7 days 同一列 |
 | Claude 額度 UI | [ClaudeUsageView.swift](boringNotch/components/Usage/ClaudeUsageView.swift)：`usage`、`windowRow`、`emptyState`；顯示方案、5 小時／每週剩餘百分比、重設時間、最後更新與 `Open Claude`。額外模型額度有回報才顯示；列表可捲動。比例缺失或重設時間已過顯示 unavailable，不能推算成 100%。不提供未經來源支援的 Claude 每日 token 歷史 |
 | 資料與錯誤模型 | [ClaudeUsageModels.swift](boringNotch/models/ClaudeUsageModels.swift)：app／helper 共用 `ClaudeUsageRequest`、`ClaudeUsageResult`、`ClaudeUsageSnapshot`。XPC 與快取只包含 SHA-256 憑證指紋、方案、額度與固定錯誤類別；沒有 access token／refresh token／原始伺服器內容 |
-| XPC 邊界 | [ClaudeUsageService.swift](boringNotch/Providers/ClaudeUsageService.swift) → [XPCHelperClient.swift](boringNotch/XPCHelperClient/XPCHelperClient.swift) 的 `fetchClaudeUsage` → [BoringNotchXPCHelper.swift](BoringNotchXPCHelper/BoringNotchXPCHelper.swift)。兩份 `BoringNotchXPCHelperProtocol.swift` 必須同步；新增 shared models 的兩個 target membership 在 `project.pbxproj`，helper 其餘檔案由 synchronized group 納入 |
+| XPC 邊界 | [ClaudeUsageService.swift](boringNotch/Providers/ClaudeUsageService.swift) → [XPCHelperClient+Probes.swift](boringNotch/ForkFeatures/XPCHelperClient+Probes.swift) 的 `fetchClaudeUsage` → [BoringNotchXPCHelper+Probes.swift](BoringNotchXPCHelper/BoringNotchXPCHelper+Probes.swift)。方法只宣告在共用的 [ProbeXPCProtocol.swift](boringNotch/ForkFeatures/ProbeXPCProtocol.swift)；新增 shared models 的兩個 target membership 在 `project.pbxproj`，helper 其餘檔案由 synchronized group 納入 |
 | XPC 登入工作階段 | [Info.plist](BoringNotchXPCHelper/Info.plist) 的 `XPCService.JoinExistingSession = true` 讓 helper 加入呼叫 App 的 security session，以存取登入鑰匙圈。缺少此設定時，完整 App 內的 Connect 會立即收到 `CSSMERR_CSP_NO_USER_INTERACTION`，即使允許互動仍無法顯示授權提示；獨立 Probe／anonymous XPC 測試不會涵蓋這個 launchd 啟動條件。依據 [Apple XPC 設定文件](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingXPCServices.html) |
 | 登入與 HTTP | [ClaudeUsageProbe.swift](BoringNotchXPCHelper/ClaudeUsageProbe.swift)：只讀取 Keychain 的 `Claude Code-credentials`；`ClaudeUsageKeychain.read` 將讀取序列化，在同步查詢期間以 `SecKeychainSetUserInteractionAllowed(false)` 關閉傳統 login Keychain 的授權提示，同時保留 `LAContext.interactionNotAllowed`。目前 production 原生讀取一律停用互動，共用保護亦用於下列 metadata preflight；查詢成功或失敗都先恢復原狀態，無法設定互動控制時不讀取憑證。`ClaudeUsageKeychainClient` 提供可注入的系統 API 邊界，legacy API 的棄用警告僅在 Swift 6.4+ 的 live adapter 內局部豁免。用既有 OAuth token 對固定 `https://api.anthropic.com/api/oauth/usage` GET，設定 `anthropic-beta: oauth-2025-04-20` 與本 App User-Agent。拒絕 redirect、停用 cookies／URL cache、20 秒 request／25 秒 resource timeout、stream 最多 1 MiB，同參數並行請求合併 |
 | Token 輪替後的憑證讀取 | [ClaudeUsageSecurityCommand.swift](BoringNotchXPCHelper/ClaudeUsageSecurityCommand.swift)：`ClaudeUsageCredentialReader.read` 先以原生 no-UI API 讀取，只在 `.permissionRequired` 時嘗試系統工具。`ClaudeUsageSecurityPreflight.inspect`（[來源](BoringNotchXPCHelper/ClaudeUsageSecurityPreflight.swift)）在 `ClaudeUsageKeychain.withInteraction(false)` 的共用鎖內只查 metadata：唯一 service 項目、實際 account／keychain 路徑、已解鎖且可讀、明確授權 `/usr/bin/security` 的 decrypt ACL、沒有強制 prompt selector、嚴格解析的 `apple-tool:` partition。背景前置檢查失敗不啟動 CLI；明確 Connect 才可請求新授權。固定 executable／service，不經 shell，秘密僅在匿名 pipe／helper 記憶體；丟棄 stderr，最多 1 MiB 加一個 newline，背景 10 秒／Connect 60 秒逾時，取消及超時先 TERM 再 KILL。CLI 沒有 no-UI 選項，前置檢查與實際讀取並非原子操作，不能保證外部即時鎖定／改 ACL 時絕不彈窗；可信程式路徑亦不等同完整簽章需求驗證 |
 | 過期／401 自動續期 | [ClaudeUsageProbe.swift](BoringNotchXPCHelper/ClaudeUsageProbe.swift)：`recover` 先重讀，必要時合併並行續期並設 300 秒冷卻；[ClaudeUsageRenewal.swift](BoringNotchXPCHelper/ClaudeUsageRenewal.swift)：`ClaudeUsageRenewalLaunch.discover`／`ClaudeUsageRenewalProcess` 只向既有 Claude Code 送 `initialize → get_usage(skip_behaviors: true)`，90 秒期限、1 MiB 上限、零模型用量驗證。CLI 回覆後重新讀取憑證再查用量；未恢復顯示 `renewalFailed`，不相容顯示 `renewalUnavailable`。身分檢查本身不連網，Manager 另在持久化 HTTP／限流期限允許時進行用量與續期。設計與限制見 [續期說明](doc/claude-usage-renewal.md) |
 | 解析 | [ClaudeUsageParser.swift](BoringNotchXPCHelper/ClaudeUsageParser.swift)：`credential` 驗證 expiresAt／profile scope 並產生指紋；`snapshot` 只解析已知 window key、容許 null、不把未知值當零，支援有／無小數秒 ISO 日期。額度／日期型別錯誤明確失敗；401、403、429、5xx 有獨立狀態，Retry-After 支援秒數及 HTTP 日期 |
 | 排程與快取 | [ClaudeUsageManager.swift](boringNotch/managers/ClaudeUsageManager.swift)：共用 300 秒 HTTP 門檻，呼叫前先持久化，手動／喚醒／切頁／重啟不能繞過。先做不連網的 identity check 才顯示快取；指紋改變即丟棄舊資料。限流依 10／20／30 分鐘退避，尊重更長 Retry-After。資料 30 分鐘過期，限流與 pending request 期間也會清除；stop 後晚到回覆不可更新 UI。`ClaudeUsageFileStore` 保存 `Application Support/boringNotch/ClaudeUsage.json`，atomic write、0600 權限，保存失敗有提示 |
-| 啟停 | [boringNotchApp.swift](boringNotch/boringNotchApp.swift)：AppDelegate 啟動、終止與喚醒接上 `ClaudeUsageManager`，provider 切換沿用同一查詢門檻 |
+| 啟停 | [BackgroundServices.swift](boringNotch/ForkFeatures/BackgroundServices.swift) 處理 `ClaudeUsageManager` 的啟動、終止與喚醒，provider 切換沿用同一查詢門檻 |
 
 認證更新仍由 Claude Code 管理。2026-11-12 起，本 App 在用量請求發現過期或 401 時，會呼叫官方 CLI 的內建用量控制請求，讓 Claude Code 必要時續期並保存；本 App 不自行寫入 Keychain 或 refresh token、不執行登入／登出、不送模型 prompt。無法自動恢復時保留 Claude Code `/usage`／登入後再 Retry 的手動途徑。macOS Keychain 的存取授權是另一個獨立提示。未新增相依套件或 entitlement。
 
@@ -620,10 +629,10 @@ bash scripts/check-concurrency.sh /path/to/DerivedData/Build/Products/Debug
 
 ### 入口與資料流
 
-1. [AppDelegate](boringNotch/boringNotchApp.swift) 依 [showDeviceBatteries](boringNotch/models/Constants.swift) 啟動唯一的 [DeviceBatteryManager](boringNotch/managers/DeviceBatteryManager.swift)；睡眠停止、喚醒重啟、停用時清除資料並取消請求。
+1. [DeviceBatteryBackgroundService](boringNotch/ForkFeatures/DeviceBatteryBackgroundService.swift) 依 [showDeviceBatteries](boringNotch/models/Constants.swift) 啟動唯一的 [DeviceBatteryManager](boringNotch/managers/DeviceBatteryManager.swift)；睡眠停止、喚醒重啟、停用時清除資料並取消請求。
 2. `DeviceBatteryManager.refreshIfNeeded` 正常每 60 秒查詢、失敗退避至最多 300 秒、手動重試冷卻 15 秒。注入 fetch／cancel／時鐘／sleep 以便離線驗證；每個部件獨立標舊與在 600 秒後清除百分比，不保存磁碟快取。
-3. [XPCHelperClient](boringNotch/XPCHelperClient/XPCHelperClient.swift) 透過既有連線的 `fetchDeviceBatteries` 傳送 [DeviceBatteryModels](boringNotch/models/DeviceBatteryModels.swift)；此檔為 App／helper 共用來源，`DeviceKind` 只有 `.airPods`。兩份 protocol 必須同步修改。
-4. [BoringNotchXPCHelper](BoringNotchXPCHelper/BoringNotchXPCHelper.swift) 呼叫共用 [DeviceBatteryProbe](BoringNotchXPCHelper/DeviceBatteryProbe.swift) actor；合併查詢並記錄請求擁有者，`cancelDeviceBatteryRequest` 依 UUID 取消，最後一個擁有者取消才終止程序。
+3. [XPCHelperClient+Probes.swift](boringNotch/ForkFeatures/XPCHelperClient+Probes.swift) 透過既有連線的 `fetchDeviceBatteries` 傳送 [DeviceBatteryModels](boringNotch/models/DeviceBatteryModels.swift)；此檔為 App／helper 共用來源，`DeviceKind` 只有 `.airPods`。方法宣告在共用的 [ProbeXPCProtocol.swift](boringNotch/ForkFeatures/ProbeXPCProtocol.swift)。
+4. [BoringNotchXPCHelper+Probes.swift](BoringNotchXPCHelper/BoringNotchXPCHelper+Probes.swift) 呼叫共用 [DeviceBatteryProbe](BoringNotchXPCHelper/DeviceBatteryProbe.swift) actor；合併查詢並記錄請求擁有者，`cancelDeviceBatteryRequest` 依 UUID 取消，最後一個擁有者取消才終止程序。
 5. [AirPodsBatteryReader](BoringNotchXPCHelper/AirPodsBatteryReader.swift) 解析 `/usr/sbin/system_profiler SPBluetoothDataType -json` 的已連線裝置，以 Apple vendor／已知 product ID 篩選，MAC address 產生穩定識別碼；不由可改名的裝置名稱辨識 AirPods。
 6. [DeviceBatteryProcess](BoringNotchXPCHelper/DeviceBatteryProcess.swift) 將 Process、pipe 與 continuation 放在專用 queue，非同步讀取、限制 1 MiB 輸出與 12 秒期限；取消／逾時後終止並回收子程序。App XPC 另有 18 秒等待期限，晚到回覆只完成一次。
 
@@ -632,7 +641,7 @@ bash scripts/check-concurrency.sh /path/to/DerivedData/Build/Products/Debug
 - [BoringHeader](boringNotch/components/Notch/BoringHeader.swift) 在 Settings 左側顯示 [DeviceBatteryIndicator](boringNotch/components/Battery/DeviceBatteryIndicator.swift)：AirPods 圖示＋`compactReading` 的較低耳電量，點擊沿用 `ScaleButtonStyle`；無讀值顯示 `—`。充電盒不參與摘要，左右耳與盒子均可在 [DeviceBatteryPopover](boringNotch/components/Battery/DeviceBatteryPopover.swift) 查看；多組裝置在面板內切換。已移除原底部列。
 - `BatteryComponentReading.readAt` 是最後取得該部件資料的查詢時間；系統報告沒有真正採樣時間，`sourceUpdatedAt` 為 nil。缺值不填 0、不推測充電狀態；舊資料有時鐘標記，過期顯示 `—`。
 - [Charge 設定頁](boringNotch/components/Settings/SettingsView.swift) 提供「Show AirPods batteries」，預設啟用。沒有 iPhone 設定或配對流程；不再隨附 iPhone 工具／runtime 或增加區域網路 usage description。
-- [matters.swift](boringNotch/sizing/matters.swift) 的 `openNotchSize`／`windowSize` 恢復固定 640 × 190／210 pt。AppDelegate 的 `updateDeviceBatterySetting` 只啟停背景工作；[BoringViewModel](boringNotch/models/BoringViewModel.swift) 的 `isAnyBatteryPopoverActive` 合併 Mac／AirPods popover 狀態以避免提早收合。
+- [matters.swift](boringNotch/sizing/matters.swift) 的 `openNotchSize`／`windowSize` 恢復固定 640 × 190／210 pt。`DeviceBatteryBackgroundService` 只啟停背景工作；[BoringViewModel](boringNotch/models/BoringViewModel.swift) 的 `isAnyBatteryPopoverActive` 合併 Mac／AirPods popover 狀態以避免提早收合。
 
 ### 驗證與限制
 

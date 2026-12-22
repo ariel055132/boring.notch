@@ -129,6 +129,15 @@ flowchart TB
 - `boringNotch/boringNotchApp.swift`、`ContentView.swift`：App 生命週期與畫面接線。
 - 月曆、音樂與天氣相關檔案：客製行為與上游功能之間的整合。
 
+`boringNotch/ForkFeatures/` 是這個 fork 自己的程式碼，上游沒有這個資料夾，通常不會衝突。上游檔案只保留少量接線，解決衝突時要留下：
+
+- `boringNotchApp.swift`：`backgroundServices` 屬性，以及啟動時的 `start()` 與結束時的 `stop()`。
+- 兩份 `BoringNotchXPCHelperProtocol.swift`：繼承 `ProbeXPCProtocol`。
+- `XPCHelperClient.swift`：`pendingDeviceBatteries`、可從外部讀取的 `connection` 與 `remoteService`，以及非 `private` 的 `ensureRemoteService()`。
+- `generic.swift`、`TabSelectionView.swift`、`BoringHeader.swift`、`ContentView.swift`：引用 `ExtraPage` 的部分。
+
+新增自己的功能時，優先放進 `ForkFeatures/`，可減少日後的衝突。設計與衝突數字見[計畫](doc/fork-footprint-plan.md)。
+
 即使沒有文字衝突，仍要在 Xcode build，並簡單確認瀏海開合、月曆、音樂封面與播放控制、天氣頁面等功能。文字可以自動合併，不代表執行行為一定相容。
 
 需要定位相關程式碼或執行回歸檢查時，查看 [CODEBASE_MAP.md](CODEBASE_MAP.md)；第 14、15 節記錄 Swift 6 與天氣功能的驗證方式。
