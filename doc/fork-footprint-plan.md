@@ -1,7 +1,7 @@
 # 縮小 fork 對上游檔案的改動
 
 - 版本：**r1**，2026-12-22。
-- 狀態：**已確認**。使用者於 2026-12-22 核准 r1 的完整範圍。
+- 狀態：**已實作**，2026-12-23。使用者於 2026-12-22 核准 r1 的完整範圍，結果見[文末](#實作結果2026-12-23)。
 - 規劃分支：`codex/reduce-fork-footprint`，基準為 `main` 的 `1691959`。
 - 實作分支：`codex/refactor-fork-footprint`，從規劃分支開出。
 - 類別圖：[原始碼](fork-footprint-class-diagram.mmd)、[圖片](fork-footprint-class-diagram.png)。
@@ -57,7 +57,7 @@
 | `boringNotch/ForkFeatures/DeviceBatteryBackgroundService.swift` | 新增 |
 | `boringNotch/ForkFeatures/XPCHelperClient+Probes.swift` | 新增：App 端四個方法與 `PendingDeviceBatteryRequests` |
 | `boringNotch/ForkFeatures/ExtraPage.swift` | 新增：`ExtraPage`、`ExtraPageView` |
-| `BoringNotchXPCHelper/ProbeXPCProtocol.swift` | 新增：同時加入 App target |
+| `boringNotch/ForkFeatures/ProbeXPCProtocol.swift` | 新增：同時加入 helper target |
 | `BoringNotchXPCHelper/BoringNotchXPCHelper+Probes.swift` | 新增：helper 端四個方法 |
 | `Tests/BackgroundServicesChecks.swift`、`scripts/check-background-services.sh` | 新增 |
 | [boringNotchApp.swift](../boringNotch/boringNotchApp.swift) | 移除四個 manager 的接線，改用 `BackgroundServices` |
@@ -110,3 +110,37 @@
 - **衝突檔案的數量可能不會變少。** 這些檔案還有 Swift 6 與外接螢幕的修改，合併時仍會衝突。這次減少的是每個檔案要處理的內容。
 - `NSXPCInterface` 能否讀到父協定的方法，實作第 2 步時會先驗證。上游 `dev` 的 `BoringNotchXPCAppDelegate` 已採用相同做法。
 - `project.pbxproj` 仍需手動加入一個資料夾和一個共用檔案。
+
+## 實作結果（2026-12-23）
+
+與 r1 不同的地方：`ProbeXPCProtocol.swift` 原訂放在 `BoringNotchXPCHelper/`，改放 `boringNotch/ForkFeatures/`。原位置必須修改 `project.pbxproj` 中 helper 的那一行，會多出兩段合併衝突。類別、方法與關係都沒有改變。
+
+### 測試
+
+| 項目 | 結果 |
+|---|---|
+| Debug 建置 | 成功，沒有 Swift 警告 |
+| 既有離線檢查 | 681 項全部通過，與基準相同 |
+| 新增的背景服務與分頁檢查 | 23 項全部通過 |
+| 真實 helper 類別的 anonymous XPC | 四個方法與一個上游方法都能往返 |
+| 新舊版標頭截圖 | 16 種組合逐像素相同（四個分頁、分頁列顯示／隱藏、電量開／關） |
+| 新舊版天氣與 AI Usage 頁截圖 | 只有左上角動畫線條不同 |
+| 模擬滑鼠點擊 | 四個分頁與隱藏分頁列時的兩個捷徑按鈕都能切到正確頁面 |
+| 啟動與結束 App | 正常，結束代碼 0；使用獨立設定且移除 helper 的複本 |
+
+尚未驗證：實體 AirPods 的電量讀取、真實的睡眠與喚醒，以及正式簽署版的 App 與 helper 連線。
+
+### 合併上游 `dev` 的衝突
+
+| 檔案 | 段數：前 → 後 | 我方行數：前 → 後 |
+|---|---:|---:|
+| `boringNotchApp.swift` | 5 → 5 | 243 → 227 |
+| `XPCHelperClient.swift` | 13 → 13 | 211 → 112 |
+| `BoringNotchXPCHelper.swift` | 3 → 3 | 61 → 21 |
+| `ContentView.swift` | 9 → 9 | 69 → 67 |
+| `BoringHeader.swift` | 1 → 1 | 9 → 8 |
+| `generic.swift` | 1 → 1 | 1 → 1 |
+| `TabSelectionView.swift` | 0 → 0 | 0 → 0 |
+| 合計 | 32 → 32 | 594 → 436 |
+
+衝突行數少了 27%，段數沒有減少。剩下的衝突主要來自 Swift 6 與外接螢幕的修改，不是這次搬走的功能。
