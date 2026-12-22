@@ -57,7 +57,15 @@ struct BackgroundServicesChecks {
     @MainActor static func main() async throws {
         try lifecycle()
         try await batterySetting()
+        try pages()
         print("Passed \(checks) background service checks")
+    }
+
+    @MainActor static func pages() throws {
+        try check(tabs.map(\.label) == ["Home", "Shelf", "Weather", "AI Usage"], "tab order is unchanged")
+        try check(tabs.map(\.icon) == ["house.fill", "tray.fill", "cloud.sun.fill", "chart.bar.xaxis"], "tab icons are unchanged")
+        try check(tabs.map(\.view) == [.home, .shelf, .extra(.weather), .extra(.aiUsage)], "each tab opens its own page")
+        try check(tabs.map(\.view.isExtra) == [false, false, true, true], "only fork pages count as extra")
     }
 
     @MainActor static func lifecycle() throws {

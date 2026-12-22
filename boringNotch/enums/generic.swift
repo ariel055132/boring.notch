@@ -24,11 +24,10 @@ public enum NotchState {
     case open
 }
 
-public enum NotchViews: Sendable {
+public enum NotchViews: Equatable, Sendable {
     case home
     case shelf
-    case weather
-    case codexUsage
+    case extra(ExtraPage)
 }
 
 enum SettingsEnum {
