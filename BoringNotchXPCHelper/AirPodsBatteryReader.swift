@@ -56,7 +56,7 @@ struct AirPodsBatteryReader: Sendable {
     private static func isAirPods(_ info: [String: Any]) -> Bool {
         guard (info["device_vendorID"] as? String)?.lowercased() == "0x004c" else { return false }
         let products: Set<String> = ["0x2002", "0x200a", "0x200e", "0x200f", "0x2013", "0x2014",
-                                     "0x201e", "0x201f", "0x2024", "0x2025"]
+                                     "0x201e", "0x201f", "0x2024", "0x2025", "0x2030"]
         return products.contains((info["device_productID"] as? String)?.lowercased() ?? "")
     }
 
