@@ -13,46 +13,6 @@ import CoreGraphics
 import os
 
 class BoringNotchXPCHelper: NSObject, BoringNotchXPCHelperProtocol {
-    func fetchDeviceBatteries(_ request: Data, with reply: @escaping @Sendable (Data?, String?) -> Void) {
-        Task {
-            guard request.count <= 4096,
-                  let query = try? JSONDecoder().decode(DeviceBatteryRequest.self, from: request) else {
-                reply(nil, DeviceBatterySourceState.invalidResponse.rawValue)
-                return
-            }
-            let result = await DeviceBatteryProbe.shared.fetch(query)
-            reply(try? JSONEncoder().encode(result), nil)
-        }
-    }
-
-    func cancelDeviceBatteryRequest(_ id: String) {
-        guard let id = UUID(uuidString: id) else { return }
-        Task { await DeviceBatteryProbe.shared.cancel(id) }
-    }
-
-    func fetchClaudeUsage(_ request: Data, with reply: @escaping @Sendable (Data?, String?) -> Void) {
-        Task {
-            guard let query = try? JSONDecoder().decode(ClaudeUsageRequest.self, from: request) else {
-                reply(nil, ClaudeUsageFailure.invalidResponse.rawValue)
-                return
-            }
-            let result = await ClaudeUsageProbe.shared.fetch(query)
-            reply(try? JSONEncoder().encode(result), nil)
-        }
-    }
-
-    func fetchCodexUsage(_ request: Data, with reply: @escaping @Sendable (Data?, String?) -> Void) {
-        Task {
-            do {
-                let query = try JSONDecoder().decode(CodexUsageRequest.self, from: request)
-                let result = try await CodexUsageProbe.shared.fetch(query)
-                reply(try JSONEncoder().encode(result), nil)
-            } catch {
-                reply(try? JSONEncoder().encode(CodexUsageResult(issue: .from(error))), nil)
-            }
-        }
-    }
-    
     @objc func isAccessibilityAuthorized(with reply: @escaping @Sendable (Bool) -> Void) {
         reply(AXIsProcessTrusted())
     }
