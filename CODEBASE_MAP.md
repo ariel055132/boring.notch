@@ -8,6 +8,8 @@
 
 2026-10-17 音訊回呼崩潰的原因與修正見 [事故報告](INCIDENT_REPORT_2026-10-17.md)，該次討論另存於 [對話紀錄](CONVERSATION_LOG_2026-10-17.md)。
 
+2026-12-23 將 fork 自己的程式碼移出上游檔案，設計、測試結果與合併衝突數字見 [計畫](doc/fork-footprint-plan.md) 與 [類別圖](doc/fork-footprint-class-diagram.mmd)。
+
 - 整理日期：2026-10-03。
 - 閱讀基準：commit `d58240c`，專案設定版本 `2.7.3`、build `271`；已補入 2026-10-03 的音樂首頁、月曆、Swift 6 遷移、天氣頁與 Codex 用量頁修改（見第 5、8、14、15、16 節）。前四項功能已包含於 `06a8061`，第 16 節為其後新增。
 - 當時規模：123 個 Swift 檔案，約 19,600 行，包含主 App 與 XPC helper。
@@ -354,7 +356,7 @@ Onboarding 依序涵蓋歡迎、攝影機、行事曆、提醒事項、輔助使
 - MediaRemote、SkyLight／CGS、CoreBrightness、DisplayServices 都涉及私有介面，系統版本與 fallback 行為會影響相關修改。
 - UI 顯示、系統資料和檔案操作混用 async task、GCD、Timer、notification；檢查 actor／執行緒、取消與 observer 清理所在位置。
 - Shelf 的 bookmark、暫存檔、分享存取與 Quick Look 有不同生命週期；先區分項目移除、原檔操作與暫存資料清理。
-- XPC 方法修改牽涉兩個 target 與兩份 protocol；新增 Swift 檔案時檢查 Xcode target membership，不能假設放進目錄就一定編入。`boringNotch/ForkFeatures/` 是同步資料夾，新檔會自動編入主 App；helper 也要使用時需另加 target 例外。
+- XPC 方法修改牽涉兩個 target。用量與電量的方法只宣告在共用的 `ProbeXPCProtocol.swift`；其餘方法要同步修改兩份 `BoringNotchXPCHelperProtocol.swift`。新增 Swift 檔案時檢查 Xcode target membership，不能假設放進目錄就一定編入。`boringNotch/ForkFeatures/` 是同步資料夾，新檔會自動編入主 App；helper 也要使用時需另加 target 例外。
 - 建置與測試範圍依實際變更選擇：視窗互動、螢幕切換、權限、媒體來源與分享流程通常需要在 macOS App 中驗證；本文件不提供已通過這些驗證的保證。
 
 快速查找範例，可先以本文件的 symbol 縮小範圍：

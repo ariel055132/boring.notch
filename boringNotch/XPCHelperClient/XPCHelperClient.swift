@@ -9,10 +9,12 @@ final class XPCHelperClient: NSObject {
     private let connectionFactory: @MainActor () -> NSXPCConnection
     private var connectionGeneration: UInt = 0
     
+    // Readable by ForkFeatures/XPCHelperClient+Probes.swift; only this class may replace them.
     private(set) var remoteService: RemoteXPCService<BoringNotchXPCHelperProtocol>?
     private(set) var connection: NSXPCConnection?
     private var lastKnownAuthorization: Bool?
     private var monitoringTask: Task<Void, Never>?
+    // Used by that extension, but kept here because Swift extensions cannot store properties.
     let pendingDeviceBatteries = PendingDeviceBatteryRequests()
 
     override convenience init() {
@@ -33,6 +35,7 @@ final class XPCHelperClient: NSObject {
     
     // MARK: - Connection Management (Main Actor Isolated)
     
+    // Not private, so XPCHelperClient+Probes.swift can share this connection.
     @MainActor
     func ensureRemoteService() -> RemoteXPCService<BoringNotchXPCHelperProtocol> {
         if let existing = remoteService {

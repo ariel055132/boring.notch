@@ -33,6 +33,8 @@ final class DeviceBatteryBackgroundService: BackgroundUpdating {
         if Defaults[.showDeviceBatteries] { manager.startBackgroundUpdates() }
     }
 
+    // Only turning the setting off discards readings. Sleep and quit keep the last one, marked stale,
+    // so it stays visible after wake until a new reading arrives.
     private func applySetting() {
         if Defaults[.showDeviceBatteries] { manager.startBackgroundUpdates() }
         else { manager.stopBackgroundUpdates(clear: true) }
